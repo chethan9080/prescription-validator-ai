@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            Int            @id @default(autoincrement())
+  name          String
+  email         String         @unique
+  password      String
+  created_at    DateTime       @default(now())
+  prescriptions Prescription[]
+  conversations Conversation[]
+
+  @@map("users")
+}
+
+model Prescription {
+  id               Int               @id @default(autoincrement())
+  user_id          Int
+  file_url         String
+  extracted_text   String?
+  created_at       DateTime          @default(now())
+  user             User              @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  medicines        Medicine[]
+  validation_result ValidationResult?
+
+  @@index([user_id])
+  @@map("prescriptions")
+}
+
+model Medicine {
+  id              Int          @id @default(autoincrement())
+  prescription_id Int
+  name            String
+  dosage          String?
+  frequency       String?
+  duration        String?
+  prescription    Prescription @relation(fields: [prescription_id], references: [id], onDelete: Cascade)
+
+  @@index([prescription_id])
+  @@map("medicines")
+}
+
+model ValidationResult {
+  id                Int          @id @default(autoincrement())
+  prescription_id   Int          @unique
+  risk_level        RiskLevel    @default(LOW)
+  interaction_flags Json         @default("[]")
+  tamper_flag       Boolean      @default(false)
+  created_at        DateTime     @default(now())
+  prescription      Prescription @relation(fields: [prescription_id], references: [id], onDelete: Cascade)
+
+  @@map("validation_results")
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model Conversation {
+  id         Int       @id @default(autoincrement())
+  user_id    Int
+  title      String?
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  user       User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  messages   ChatMessage[]
+
+  @@index([user_id])
+  @@map("conversations")
+}
+
+model ChatMessage {
+  id              Int          @id @default(autoincrement())
+  conversation_id Int
+  role            MessageRole
+  content         String
+  created_at      DateTime     @default(now())
+  conversation    Conversation @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+
+  @@index([conversation_id])
+  @@map("chat_messages")
+}
+
+enum MessageRole {
+  user
+  assistant
+}
